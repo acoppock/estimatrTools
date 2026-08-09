@@ -9,3 +9,4 @@
 ^pkgdown$
 ^notes$
 ^\.github$
+^cran-comments\.md$
