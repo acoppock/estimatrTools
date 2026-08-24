@@ -30,7 +30,10 @@
 #' often when a factor level or a rare treatment arm is drawn zero times. Such a
 #' replicate contributes \code{NA} rather than being silently redrawn, and
 #' \code{lm_bootstrap} warns with the count so a summary computed from fewer
-#' replicates than requested is visible rather than hidden.
+#' replicates than requested is visible rather than hidden. That single count is
+#' the whole report: warnings raised by an individual replicate are suppressed,
+#' since the replicate's own inference is discarded and a per-replicate warning
+#' would fire a thousand times on a default call.
 #'
 #' @param formula A formula passed to \code{\link[estimatr]{lm_robust}}.
 #' @param data A data frame.
@@ -66,10 +69,15 @@ lm_bootstrap <- function(formula, data, times = 1000, ...) {
   n <- nrow(data)
   draws <- lapply(seq_len(times), function(b) {
     resample <- data[sample.int(n, n, replace = TRUE), , drop = FALSE]
+    # Warnings from the replicate itself are suppressed. estimatr 2.0 warns
+    # when a resample is rank deficient and a coefficient is dropped, which is
+    # the ordinary outcome of resampling a sparse factor and is exactly what
+    # the count below reports once. Left alone it warns once per replicate,
+    # which is a thousand warnings on a default call.
     fit <- tryCatch(
-      estimatr::lm_robust(
+      suppressWarnings(estimatr::lm_robust(
         formula = formula, data = resample, se_type = "none", ...
-      ),
+      )),
       error = function(e) NULL
     )
     if (is.null(fit)) {

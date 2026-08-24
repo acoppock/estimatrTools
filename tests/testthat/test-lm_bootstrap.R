@@ -96,3 +96,20 @@ test_that("a replicate that cannot be fitted contributes NA and is reported", {
   expect_equal(nrow(tidied), 3)
   expect_true(all(is.finite(tidied$std.error)))
 })
+
+test_that("a rank-deficient resample warns once, not once per replicate", {
+  # estimatr 2.0 warns when a resample drops a collinear coefficient. That is
+  # the ordinary outcome of resampling a sparse factor, and the count below is
+  # the report; the per-replicate warnings are noise.
+  set.seed(9)
+  dat <- data.frame(
+    Y = rnorm(40),
+    Z = rep(0:1, each = 20),
+    rare = c(rep("a", 38), "b", "b")
+  )
+  w <- testthat::capture_warnings(
+    lm_bootstrap(Y ~ Z + rare, data = dat, times = 50)
+  )
+  expect_length(w, 1L)
+  expect_match(w, "replicates could not be fitted", fixed = TRUE)
+})
