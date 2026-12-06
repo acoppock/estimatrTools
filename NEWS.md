@@ -1,3 +1,12 @@
+# estimatrTools (development version)
+
+## Bug fixes
+
+* `lm_lin_lasso()` and `lm_robust_lasso()` now fall back to the unadjusted fit
+  when any arm of a multi-arm treatment has a non-finite standard error. The
+  check previously looked only at the first treatment term, so a non-finite
+  standard error on a later arm passed through.
+
 # estimatrTools 0.1.0
 
 First release.

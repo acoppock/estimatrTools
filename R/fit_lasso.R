@@ -461,16 +461,22 @@ call_estimatr <- function(fun, nse_args, plain_args, envir) {
 }
 
 
-#' Does the treatment row of a fit have a usable standard error?
+#' Do the treatment rows of a fit have usable standard errors?
+#'
+#' Checks every treatment main-effect term, so a multi-arm factor fails when any
+#' arm's standard error is non-finite. Lin interaction terms (`Z...:X..._c`) are
+#' not treatment rows and are ignored.
 #'
 #' @param fit A fitted model.
 #' @param treatment Name of the treatment variable.
-#' @return TRUE when a treatment term exists with a finite standard error.
+#' @return TRUE when at least one treatment term exists and all have finite
+#'   standard errors.
 #' @keywords internal
 #' @noRd
 finite_treatment_se <- function(fit, treatment) {
   tidied <- tryCatch(broom::tidy(fit), error = function(e) NULL)
   if (is.null(tidied) || !"term" %in% names(tidied)) return(FALSE)
-  rows <- tidied[startsWith(tidied$term, treatment), , drop = FALSE]
-  nrow(rows) > 0 && is.finite(rows$std.error[1])
+  is_treatment <- startsWith(tidied$term, treatment) & !grepl(":", tidied$term, fixed = TRUE)
+  rows <- tidied[is_treatment, , drop = FALSE]
+  nrow(rows) > 0 && all(is.finite(rows$std.error))
 }

@@ -320,3 +320,16 @@ test_that("lm_moderator_lasso falls back to the full candidate set when the sele
   expect_true(any(grepl(":", tidied$term)))
   expect_true(all(is.finite(tidied$estimate)))
 })
+
+# finite_treatment_se ----
+
+test_that("finite_treatment_se fails when any arm of a multi-arm treatment has a non-finite SE", {
+  tidied <- tibble::tibble(
+    term = c("(Intercept)", "Za", "Zb", "Za:x_c"),
+    std.error = c(0.1, 0.2, NA, NA)
+  )
+  local_mocked_bindings(tidy = function(x, ...) tidied, .package = "broom")
+  expect_false(finite_treatment_se(list(), "Z"))
+  tidied$std.error[3] <- 0.3
+  expect_true(finite_treatment_se(list(), "Z"))
+})
