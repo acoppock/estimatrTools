@@ -1,5 +1,25 @@
 # estimatrTools (development version)
 
+## Breaking changes
+
+* `lm_bootstrap()` is now `np_bootstrap()`, which takes the estimator as an
+  argument (`estimator = estimatr::lm_robust` reproduces the old function) and
+  works with `difference_in_means()`, `lm_lin()`, and `iv_robust()` as well.
+  With `clusters` it resamples whole clusters, and with `blocks` it resamples
+  within blocks; `lm_bootstrap()` resampled rows only.
+
+## New features
+
+* `wild_bootstrap()` replaces the normal critical value of an estimatr
+  estimator (`difference_in_means()`, `lm_robust()`, `lm_lin()`,
+  `horvitz_thompson()`, or `iv_robust()`) with a studentized wild bootstrap
+  critical value (Gerber and Green, *Field Experiments*, second edition,
+  Section 3.6); with `clusters`, the wild cluster bootstrap. The estimate and
+  standard error are the estimator's own. For the OLS-based estimators at their
+  default `se_type` the draws are computed in closed form; otherwise each draw
+  refits the estimator. `times = NULL` enumerates every sequence of flips.
+  Moved here from *Reading FEDAI with DeclareDesign*.
+
 ## Bug fixes
 
 * `lm_lin_lasso()` and `lm_robust_lasso()` now fall back to the unadjusted fit

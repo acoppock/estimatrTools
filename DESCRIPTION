@@ -26,11 +26,13 @@ Imports:
     broom,
     estimatr,
     glmnet,
+    rlang,
     stats,
     tibble
 Suggests:
     haven,
     knitr,
+    randomizr,
     rmarkdown,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
