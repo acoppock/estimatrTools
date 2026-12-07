@@ -50,10 +50,13 @@ reference:
 - title: Bootstrap
   desc: >
     Refit on resampled rows when the spread across replicates is the standard
-    error you want.
+    error you want, or take a studentized wild bootstrap critical value for an
+    estimatr estimator.
   contents:
-  - lm_bootstrap
-  - tidy.lm_bootstrap
+  - np_bootstrap
+  - tidy.np_bootstrap
+  - wild_bootstrap
+  - tidy.wild_bootstrap
 
 - title: Attrition
   desc: >
