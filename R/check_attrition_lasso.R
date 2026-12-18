@@ -83,6 +83,10 @@
 #' \code{p_simple} is unaffected. Treat \code{p_interacted} as descriptive when
 #' assignment was clustered.
 #'
+#' A \code{clusters} argument passed through \code{...} reaches the fits and
+#' also the two selection equations, whose cross-validation folds then keep
+#' clusters whole (see "Clustered data" in \code{\link{lasso_select_covariates}}).
+#'
 #' @param data A data frame or tibble. Rows with a missing treatment value are
 #'   dropped before all calculations, so it may hold unassigned respondents.
 #' @param treatment Unquoted name of the treatment variable.
@@ -233,6 +237,9 @@ check_attrition_lasso <- function(data, treatment,
   # Drop unassigned respondents once, before anything is counted.
   data <- data[!is.na(data[[treatment_name]]), , drop = FALSE]
 
+  # Clusters passed through ... for the fits also shape the selection folds.
+  .cluster_ids <- eval(match.call(expand.dots = FALSE)$...$clusters, data, parent.frame())
+
   cov_cols <- if (is.null(covariates)) {
     character(0)
   } else {
@@ -284,9 +291,11 @@ check_attrition_lasso <- function(data, treatment,
     if (has_covs) {
       outcome_eq <- lasso_select_one(yc, cov_cols, data = data,
                                      subset = !is.na(data[[yc]]),
-                                     lambda_rule = lambda_rule, seed = seed)
+                                     lambda_rule = lambda_rule, seed = seed,
+                                     clusters = .cluster_ids)
       dropout_eq <- lasso_select_one(".miss", cov_cols, data = fit_df,
-                                     lambda_rule = lambda_rule, seed = seed)
+                                     lambda_rule = lambda_rule, seed = seed,
+                                     clusters = .cluster_ids)
     }
     selected <- union(outcome_eq, dropout_eq)
     n_sel    <- length(selected)

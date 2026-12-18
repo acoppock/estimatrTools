@@ -10,6 +10,19 @@
 
 ## New features
 
+* `lasso_select_covariates()` and `lasso_select_one()` take `clusters`, which
+  forms the cross-validation folds from whole clusters. With row-level folds,
+  members of one cluster sit on both sides of every split, so covariates that
+  are constant within clusters predict the held-out rows through their shared
+  cluster mean and are over-selected: in simulation with 40 clusters, row-level
+  folds kept 14 or 15 of 15 pure-noise cluster-level covariates in every draw,
+  cluster folds a median of one. `lm_lin_lasso()`, `lm_robust_lasso()`, and
+  `lm_moderator_lasso()` pass their own `clusters` to selection (opt out with
+  `lasso_args = list(clusters = NULL)`), and `check_attrition_lasso()` passes a
+  `clusters` argument given through `...` to its selection equations. A
+  clustered fit can therefore select a different, usually smaller, covariate set
+  than it did before.
+
 * `wild_bootstrap()` replaces the normal critical value of an estimatr
   estimator (`difference_in_means()`, `lm_robust()`, `lm_lin()`,
   `horvitz_thompson()`, or `iv_robust()`) with a studentized wild bootstrap

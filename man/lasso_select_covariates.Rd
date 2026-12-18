@@ -9,7 +9,8 @@ lasso_select_covariates(
   covariates,
   data,
   lambda_rule = c("lambda.1se", "lambda.min"),
-  seed = 999
+  seed = 999,
+  clusters = NULL
 )
 }
 \arguments{
@@ -29,6 +30,11 @@ expression such as \code{X1 + X2}.}
 selection is reproducible. The global random number state is restored on
 exit, so calling this function does not disturb the stream of the script
 that called it.}
+
+\item{clusters}{Optional cluster identifiers: a bare column name of
+\code{data}, as in \code{\link[estimatr]{lm_robust}}, or a vector with one
+entry per row. When supplied, cross-validation folds are formed from whole
+clusters. See the clustered-data section above.}
 }
 \value{
 A one-sided formula naming the selected original covariates, or
@@ -106,6 +112,28 @@ constant are dropped before the complete-case filter rather than after.
 Dropping them afterwards is a trap: a single all-\code{NA} candidate empties
 the complete-case set, and selection then silently returns nothing while
 appearing to have run.
+}
+
+\section{Clustered data}{
+
+Cross-validation assigns rows to folds. When outcomes are correlated within
+clusters (respondents in a village, a polling location, a household), a
+row-level split puts members of the same cluster on both sides of every
+fold, so a covariate that is constant within clusters can predict the
+held-out rows through their shared cluster mean. Cross-validation then
+overrates cluster-level covariates, and the penalty it picks admits too many
+of them. Under \code{\link{lm_lin_lasso}} each one costs a slope per arm,
+estimated from the clusters rather than the rows, and the adjusted fit can
+end up with larger cluster-robust standard errors than the unadjusted one.
+
+Supplying \code{clusters} assigns whole clusters to folds, so each fold is
+predicted from clusters that were not used to fit it. Each LASSO uses
+\code{min(10, number of clusters)} folds over the clusters among its own
+rows; a regression whose rows span fewer than three clusters cannot be
+cross-validated this way and selects nothing. Rows with a missing cluster
+are dropped from selection. The fitting functions in this package pass
+their own \code{clusters} argument here, so a clustered fit is selected
+with clustered folds.
 }
 
 \examples{

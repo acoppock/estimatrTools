@@ -26,7 +26,9 @@
 #'   \code{\link[estimatr]{lm_robust}}.
 #' @param lasso_args A named list of further arguments for
 #'   \code{\link{lasso_select_covariates}}, such as \code{lambda_rule} or
-#'   \code{seed}.
+#'   \code{seed}. Unless it names \code{clusters} itself, selection is given
+#'   the fit's \code{clusters}, so cross-validation folds keep clusters whole;
+#'   \code{lasso_args = list(clusters = NULL)} restores row-level folds.
 #'
 #' @return An \code{lm_robust} object, carrying the attributes described in
 #'   \code{\link{adjustment}}.
@@ -51,6 +53,7 @@ lm_lin_lasso <- function(formula, covariates, data,
                          return_vcov = TRUE, try_cholesky = FALSE,
                          lasso_args = list()) {
   cov_names <- resolve_covariate_names(substitute(covariates), covariates)
+  lasso_args <- selection_clusters(lasso_args, substitute(clusters), data, parent.frame())
 
   selected <- do.call(
     lasso_select_covariates,
@@ -134,6 +137,7 @@ lm_robust_lasso <- function(formula, covariates, data,
                             return_vcov = TRUE, try_cholesky = FALSE,
                             lasso_args = list()) {
   cov_names <- resolve_covariate_names(substitute(covariates), covariates)
+  lasso_args <- selection_clusters(lasso_args, substitute(clusters), data, parent.frame())
 
   selected <- do.call(
     lasso_select_covariates,
@@ -208,7 +212,9 @@ lm_robust_lasso <- function(formula, covariates, data,
 #' @param clusters,ci,alpha Passed through to
 #'   \code{\link[estimatr]{lm_robust}}.
 #' @param lasso_args A named list of further arguments for
-#'   \code{\link{lasso_select_covariates}}.
+#'   \code{\link{lasso_select_covariates}}. As in \code{\link{lm_lin_lasso}},
+#'   selection is given the fit's \code{clusters} unless this list names
+#'   \code{clusters} itself.
 #'
 #' @return An \code{lm_robust} object, carrying the attributes described in
 #'   \code{\link{adjustment}}. When the interacted fit with selected
@@ -238,6 +244,7 @@ lm_moderator_lasso <- function(formula, moderator, data, covariates = NULL,
   } else {
     resolve_covariate_names(substitute(covariates), covariates)
   }
+  lasso_args <- selection_clusters(lasso_args, substitute(clusters), data, parent.frame())
 
   selected <- if (length(cov_names) > 0) {
     do.call(
@@ -419,6 +426,28 @@ tag_fit <- function(fit, adjustment, selected, fallback, fn = NA_character_,
   # discards the fit, so the attributes alone leave the fallback invisible.
   record_fit(fn, formula, adjustment, selected, fallback)
   fit
+}
+
+
+#' Give covariate selection the fit's clusters
+#'
+#' The fitting functions capture \code{clusters} by non-standard evaluation for
+#' \code{estimatr}. Selection needs the same identifiers as a vector, so the
+#' expression is evaluated against \code{data} in the caller's frame. An entry
+#' named \code{clusters} already in \code{lasso_args}, \code{NULL} included,
+#' is the caller's explicit choice and is left alone.
+#'
+#' @param lasso_args The fitting function's \code{lasso_args}.
+#' @param cl_expr The unevaluated \code{clusters} argument.
+#' @param data The data frame the fit uses.
+#' @param envir The caller's frame.
+#' @return \code{lasso_args}, with \code{clusters} added when it applies.
+#' @keywords internal
+#' @noRd
+selection_clusters <- function(lasso_args, cl_expr, data, envir) {
+  if (is.null(cl_expr) || "clusters" %in% names(lasso_args)) return(lasso_args)
+  lasso_args$clusters <- eval(cl_expr, data, envir)
+  lasso_args
 }
 
 

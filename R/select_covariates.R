@@ -63,6 +63,26 @@
 #' the complete-case set, and selection then silently returns nothing while
 #' appearing to have run.
 #'
+#' @section Clustered data:
+#' Cross-validation assigns rows to folds. When outcomes are correlated within
+#' clusters (respondents in a village, a polling location, a household), a
+#' row-level split puts members of the same cluster on both sides of every
+#' fold, so a covariate that is constant within clusters can predict the
+#' held-out rows through their shared cluster mean. Cross-validation then
+#' overrates cluster-level covariates, and the penalty it picks admits too many
+#' of them. Under \code{\link{lm_lin_lasso}} each one costs a slope per arm,
+#' estimated from the clusters rather than the rows, and the adjusted fit can
+#' end up with larger cluster-robust standard errors than the unadjusted one.
+#'
+#' Supplying \code{clusters} assigns whole clusters to folds, so each fold is
+#' predicted from clusters that were not used to fit it. Each LASSO uses
+#' \code{min(10, number of clusters)} folds over the clusters among its own
+#' rows; a regression whose rows span fewer than three clusters cannot be
+#' cross-validated this way and selects nothing. Rows with a missing cluster
+#' are dropped from selection. The fitting functions in this package pass
+#' their own \code{clusters} argument here, so a clustered fit is selected
+#' with clustered folds.
+#'
 #' @param formula A two-sided formula \code{outcome ~ treatment} giving the
 #'   focal estimand. Only these two variables are read from it.
 #' @param covariates A one-sided formula of candidate covariates
@@ -75,6 +95,10 @@
 #'   selection is reproducible. The global random number state is restored on
 #'   exit, so calling this function does not disturb the stream of the script
 #'   that called it.
+#' @param clusters Optional cluster identifiers: a bare column name of
+#'   \code{data}, as in \code{\link[estimatr]{lm_robust}}, or a vector with one
+#'   entry per row. When supplied, cross-validation folds are formed from whole
+#'   clusters. See the clustered-data section above.
 #'
 #' @return A one-sided formula naming the selected original covariates, or
 #'   \code{~1} when nothing was selected or selection could not be run.
@@ -110,10 +134,16 @@
 #' @export
 lasso_select_covariates <- function(formula, covariates, data,
                                     lambda_rule = c("lambda.1se", "lambda.min"),
-                                    seed = 999) {
+                                    seed = 999, clusters = NULL) {
   lambda_rule <- match.arg(lambda_rule)
 
   covariate_cols <- resolve_covariate_names(substitute(covariates), covariates)
+
+  cluster_ids <- eval(substitute(clusters), data, parent.frame())
+  if (!is.null(cluster_ids) && length(cluster_ids) != nrow(data)) {
+    stop("`clusters` must be a column of `data` or have one entry per row of `data`.",
+         call. = FALSE)
+  }
 
   outcome   <- as.character(formula[[2]])
   treatment <- as.character(formula[[3]])
@@ -131,8 +161,10 @@ lasso_select_covariates <- function(formula, covariates, data,
   if (length(covariate_cols) == 0) return(~1)
   if (!all(c(outcome, treatment) %in% names(data))) return(~1)
 
-  df <- data[stats::complete.cases(data[, c(outcome, treatment, covariate_cols), drop = FALSE]), ,
-             drop = FALSE]
+  rows <- stats::complete.cases(data[, c(outcome, treatment, covariate_cols), drop = FALSE])
+  if (!is.null(cluster_ids)) rows <- rows & !is.na(cluster_ids)
+  df <- data[rows, , drop = FALSE]
+  cl <- cluster_ids[rows]
   if (nrow(df) == 0) return(~1)
 
   y <- df[[outcome]]
@@ -163,11 +195,11 @@ lasso_select_covariates <- function(formula, covariates, data,
   arms <- unique(z)
 
   selected_y <- unique(as.character(unlist(lapply(arms, function(arm) {
-    lasso_nonzero(X[z == arm, , drop = FALSE], y[z == arm], lambda_rule)
+    lasso_nonzero(X[z == arm, , drop = FALSE], y[z == arm], lambda_rule, cl[z == arm])
   }))))
 
   selected_z <- unique(as.character(unlist(lapply(arms, function(arm) {
-    lasso_nonzero(X, as.integer(z == arm), lambda_rule)
+    lasso_nonzero(X, as.integer(z == arm), lambda_rule, cl)
   }))))
 
   selected <- union(selected_y, selected_z)
@@ -296,10 +328,12 @@ warn_rank_deficient <- function(cols, treatment, df) {
 #' @param x_mat Numeric design matrix.
 #' @param response Numeric response.
 #' @param lambda_rule Penalty selection rule.
+#' @param clusters Cluster identifiers, one per row of \code{x_mat}, or
+#'   \code{NULL} for row-level folds.
 #' @return Character vector of selected column names, possibly empty.
 #' @keywords internal
 #' @noRd
-lasso_nonzero <- function(x_mat, response, lambda_rule) {
+lasso_nonzero <- function(x_mat, response, lambda_rule, clusters = NULL) {
   if (nrow(x_mat) < 10 || ncol(x_mat) == 0) return(character(0))
 
   # scale() emits NaN for a zero-variance column, and var() then returns NA,
@@ -312,6 +346,7 @@ lasso_nonzero <- function(x_mat, response, lambda_rule) {
   ok <- stats::complete.cases(x_mat)
   x_mat <- x_mat[ok, , drop = FALSE]
   response <- response[ok]
+  clusters <- clusters[ok]
   if (nrow(x_mat) < 10) return(character(0))
   if (isTRUE(stats::var(response, na.rm = TRUE) == 0)) return(character(0))
 
@@ -319,14 +354,39 @@ lasso_nonzero <- function(x_mat, response, lambda_rule) {
   # select between, so keep it.
   if (ncol(x_mat) == 1) return(colnames(x_mat))
 
+  foldid <- NULL
+  if (!is.null(clusters)) {
+    foldid <- cluster_folds(clusters)
+    if (is.null(foldid)) return(character(0))
+  }
+
   fit <- tryCatch(
-    glmnet::cv.glmnet(x_mat, response, alpha = 1, family = "gaussian"),
+    glmnet::cv.glmnet(x_mat, response, alpha = 1, family = "gaussian", foldid = foldid),
     error = function(e) NULL
   )
   if (is.null(fit)) return(character(0))
 
   coeffs <- as.matrix(stats::coef(fit, s = lambda_rule))
   rownames(coeffs)[coeffs[, 1] != 0 & rownames(coeffs) != "(Intercept)"]
+}
+
+
+#' Cross-validation folds that keep each cluster whole
+#'
+#' Assigns clusters at random to \code{min(10, number of clusters)} folds of
+#' near-equal numbers of clusters and gives every row its cluster's fold.
+#'
+#' @param clusters Cluster identifiers, one per row.
+#' @return An integer fold id per row, or \code{NULL} when there are fewer than
+#'   three clusters, the minimum \code{cv.glmnet} accepts.
+#' @keywords internal
+#' @noRd
+cluster_folds <- function(clusters) {
+  ids <- unique(clusters)
+  if (length(ids) < 3) return(NULL)
+  n_folds <- min(10L, length(ids))
+  fold_of_cluster <- sample(rep_len(seq_len(n_folds), length(ids)))
+  fold_of_cluster[match(clusters, ids)]
 }
 
 

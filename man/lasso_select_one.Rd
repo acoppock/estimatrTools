@@ -10,7 +10,8 @@ lasso_select_one(
   data,
   subset = NULL,
   lambda_rule = c("lambda.1se", "lambda.min"),
-  seed = 999
+  seed = 999,
+  clusters = NULL
 )
 }
 \arguments{
@@ -35,6 +36,12 @@ rule) or \code{"lambda.min"} (the cross-validation minimum).}
 selection is reproducible. The global random number state is restored on
 exit, so calling this function does not disturb the stream of the script
 that called it.}
+
+\item{clusters}{Optional cluster identifiers: a bare column name of
+\code{data} or a vector with one entry per row of \code{data} (before
+\code{subset}). When supplied, cross-validation folds are formed from whole
+clusters, for the reason given under "Clustered data" in
+\code{\link{lasso_select_covariates}}.}
 }
 \value{
 A character vector of selected covariate names, in the order they were

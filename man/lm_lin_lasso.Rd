@@ -32,7 +32,9 @@ vector of column names, or a bare expression.}
 
 \item{lasso_args}{A named list of further arguments for
 \code{\link{lasso_select_covariates}}, such as \code{lambda_rule} or
-\code{seed}.}
+\code{seed}. Unless it names \code{clusters} itself, selection is given
+the fit's \code{clusters}, so cross-validation folds keep clusters whole;
+\code{lasso_args = list(clusters = NULL)} restores row-level folds.}
 }
 \value{
 An \code{lm_robust} object, carrying the attributes described in

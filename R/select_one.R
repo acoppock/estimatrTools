@@ -51,6 +51,11 @@
 #'   selection is reproducible. The global random number state is restored on
 #'   exit, so calling this function does not disturb the stream of the script
 #'   that called it.
+#' @param clusters Optional cluster identifiers: a bare column name of
+#'   \code{data} or a vector with one entry per row of \code{data} (before
+#'   \code{subset}). When supplied, cross-validation folds are formed from whole
+#'   clusters, for the reason given under "Clustered data" in
+#'   \code{\link{lasso_select_covariates}}.
 #'
 #' @return A character vector of selected covariate names, in the order they were
 #'   supplied. Empty when nothing was selected or selection could not be run,
@@ -77,8 +82,14 @@
 #' @export
 lasso_select_one <- function(response, covariates, data, subset = NULL,
                              lambda_rule = c("lambda.1se", "lambda.min"),
-                             seed = 999) {
+                             seed = 999, clusters = NULL) {
   lambda_rule <- match.arg(lambda_rule)
+
+  cluster_ids <- eval(substitute(clusters), data, parent.frame())
+  if (!is.null(cluster_ids) && length(cluster_ids) != nrow(data)) {
+    stop("lasso_select_one: clusters must be a column of data or have length nrow(data).",
+         call. = FALSE)
+  }
 
   # Accept a bare column name, a string, or a variable holding a string. Test the
   # unevaluated expression first: a bare name has no binding outside `data`, so
@@ -107,6 +118,7 @@ lasso_select_one <- function(response, covariates, data, subset = NULL,
     }
     subset[is.na(subset)] <- FALSE
     data <- data[subset, , drop = FALSE]
+    cluster_ids <- cluster_ids[subset]
   }
   if (nrow(data) == 0) return(character(0))
 
@@ -121,8 +133,9 @@ lasso_select_one <- function(response, covariates, data, subset = NULL,
   covariate_cols <- covariate_cols[usable]
   if (length(covariate_cols) == 0) return(character(0))
 
-  df <- data[stats::complete.cases(data[, c(response_name, covariate_cols), drop = FALSE]), ,
-             drop = FALSE]
+  rows <- stats::complete.cases(data[, c(response_name, covariate_cols), drop = FALSE])
+  if (!is.null(cluster_ids)) rows <- rows & !is.na(cluster_ids)
+  df <- data[rows, , drop = FALSE]
   if (nrow(df) == 0) return(character(0))
 
   mm_formula <- stats::reformulate(covariate_cols)
@@ -143,7 +156,7 @@ lasso_select_one <- function(response, covariates, data, subset = NULL,
   on.exit(restore_seed(), add = TRUE)
   set.seed(seed)
 
-  selected <- lasso_nonzero(scale(x_mat), df[[response_name]], lambda_rule)
+  selected <- lasso_nonzero(scale(x_mat), df[[response_name]], lambda_rule, cluster_ids[rows])
   if (length(selected) == 0) return(character(0))
 
   selected_sources <- unique(unname(x_col_to_original[selected]))

@@ -171,6 +171,10 @@ errors: about 12 percent at a nominal 5 percent with 30 clusters. The cause is
 not the denominator degrees of freedom, so no correction repairs it.
 \code{p_simple} is unaffected. Treat \code{p_interacted} as descriptive when
 assignment was clustered.
+
+A \code{clusters} argument passed through \code{...} reaches the fits and
+also the two selection equations, whose cross-validation folds then keep
+clusters whole (see "Clustered data" in \code{\link{lasso_select_covariates}}).
 }
 
 \section{When there is no p-value, and what that means}{

@@ -31,7 +31,9 @@ vector of column names, or a bare expression.}
 \code{\link[estimatr]{lm_robust}}.}
 
 \item{lasso_args}{A named list of further arguments for
-\code{\link{lasso_select_covariates}}.}
+\code{\link{lasso_select_covariates}}. As in \code{\link{lm_lin_lasso}},
+selection is given the fit's \code{clusters} unless this list names
+\code{clusters} itself.}
 }
 \value{
 An \code{lm_robust} object, carrying the attributes described in
