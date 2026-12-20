@@ -4,9 +4,9 @@
 \name{estimatrTools-package}
 \alias{estimatrTools}
 \alias{estimatrTools-package}
-\title{estimatrTools: Data-Driven Covariate Adjustment for the 'estimatr' Estimators}
+\title{estimatrTools: Covariate Selection and Outcome Preparation for the 'estimatr' Estimators}
 \description{
-Companion tools for 'estimatr'. Selects covariates by LASSO within each treatment arm and on each treatment-arm indicator (post-double selection, following Belloni, Chernozhukov and Hansen (2014) \doi{10.1093/restud/rdt044}), then fits the selected set with the Lin (2013) interacted estimator \doi{10.1214/12-AOAS583}, an additive robust regression, or a treatment-by-moderator interaction model. Each fitting function falls back to an unadjusted specification when selection returns nothing or the adjusted fit is degenerate, so a fit is always returned and the fallback is reported rather than hidden.
+Companion tools for 'estimatr'. Selects covariates by LASSO within each treatment arm and on each treatment-arm indicator (post-double selection, following Belloni, Chernozhukov and Hansen (2014) \doi{10.1093/restud/rdt044}), then fits the selected set with the Lin (2013) interacted estimator \doi{10.1214/12-AOAS583}, an additive robust regression, or a treatment-by-moderator interaction model. Each fitting function falls back to an unadjusted specification when selection returns nothing or the adjusted fit is degenerate, so a fit is always returned and the fallback is reported rather than hidden. Also prepares a linearized outcome whose difference in means between arms estimates the difference between the treatment and control slopes of one variable on another, for estimation with the 'estimatr' estimators.
 }
 \section{Selecting covariates}{
 
@@ -43,6 +43,14 @@ The last matters more than it sounds. Selection returning nothing is common,
 not exceptional, and when it happens the "adjusted" estimate is an unadjusted
 difference in means. A pipeline that never reads the log has no way of
 knowing what fraction of its estimates that describes.
+}
+
+\section{Preparing outcomes}{
+
+\code{\link{prep_dis}} appends a linearized outcome whose difference in
+means between arms estimates the difference between the treatment and
+control slopes of one variable on another. It is fitted with the
+\pkg{estimatr} estimators directly and has no selection or fallback step.
 }
 
 \seealso{

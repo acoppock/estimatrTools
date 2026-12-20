@@ -58,6 +58,13 @@ reference:
   - wild_bootstrap
   - tidy.wild_bootstrap
 
+- title: Preparing outcomes
+  desc: >
+    A linearized outcome for the difference between treatment and control
+    slopes, to fit with the estimatr estimators.
+  contents:
+  - prep_dis
+
 - title: Attrition
   desc: >
     Whether treatment predicts who is missing, allowing the pattern to differ

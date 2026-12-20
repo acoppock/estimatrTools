@@ -10,6 +10,14 @@
 
 ## New features
 
+* `prep_dis()` appends a linearized outcome, `.dis`, whose difference in means
+  between arms estimates the treatment slope of `Y` on `X` minus the control
+  slope, each over the full finite population, when both `X` and `Y` may
+  respond to treatment. Estimate with `lm_robust()`, `lm_lin()`, or
+  `difference_in_means()` on `.dis`; with `blocks`, units are weighted by block
+  size over cell size and `.dis_block` is added for blocked estimation.
+  Repeated-sampling coverage has not yet been simulated.
+
 * `lasso_select_covariates()` and `lasso_select_one()` take `clusters`, which
   forms the cross-validation folds from whole clusters. With row-level folds,
   members of one cluster sit on both sides of every split, so covariates that

@@ -32,5 +32,11 @@
 #' difference in means. A pipeline that never reads the log has no way of
 #' knowing what fraction of its estimates that describes.
 #'
+#' @section Preparing outcomes:
+#' \code{\link{prep_dis}} appends a linearized outcome whose difference in
+#' means between arms estimates the difference between the treatment and
+#' control slopes of one variable on another. It is fitted with the
+#' \pkg{estimatr} estimators directly and has no selection or fallback step.
+#'
 #' @name estimatrTools-package
 NULL
