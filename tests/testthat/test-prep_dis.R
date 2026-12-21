@@ -224,3 +224,20 @@ test_that("existing output columns are refused", {
   expect_error(prep_dis(Y ~ Z + X, data = d, blocks = site), "\\.dis_block")
   expect_no_error(prep_dis(Y ~ Z + X, data = d))
 })
+
+test_that("translation preserves the linearized outcomes", {
+  d <- data.frame(Z = rep(0:1, each = 4), X = rep(1:4, 2),
+                  Y = c(1, 3, 2, 4, 2, 5, 5, 8))
+  ref <- prep_dis(Y ~ Z + X, d)$.dis
+  d$X <- d$X + 1e7
+  expect_equal(prep_dis(Y ~ Z + X, d)$.dis, ref)
+})
+
+test_that("a slope predictor constant up to rounding has no variance", {
+  d <- data.frame(Z = rep(0:1, each = 4), X = rep(c(0.3, 0.1 + 0.2), 4),
+                  Y = c(1, 3, 2, 4, 2, 5, 5, 8))
+  expect_gt(length(unique(d$X)), 1)
+  expect_error(prep_dis(Y ~ Z + X, d), "no variance in the control arm")
+  d$X <- 1e7
+  expect_error(prep_dis(Y ~ Z + X, d), "no variance in the control arm")
+})

@@ -187,10 +187,17 @@ prep_dis <- function(formula, data, blocks = NULL, slope = NULL) {
   for (z in 0:1) {
     arm <- Z == z
     wz <- w[arm]
-    x <- X[arm] - stats::weighted.mean(X[arm], wz)
+    # Remove the common offset before computing the weighted mean.
+    x <- X[arm]
+    x <- x - x[1L]
+    x <- x - stats::weighted.mean(x, wz)
     y <- Y[arm] - stats::weighted.mean(Y[arm], wz)
     v <- stats::weighted.mean(x^2, wz)
-    if (!is.finite(v) || v <= 1e-12 * stats::weighted.mean(X[arm]^2, wz)) {
+    if (!is.finite(v) || (v == 0 && any(x != 0))) {
+      stop("Rescale the slope predictor to compute its variance.", call. = FALSE)
+    }
+    # A spread this small relative to the values themselves is rounding error.
+    if (sqrt(v) <= 8 * .Machine$double.eps * max(abs(X[arm]))) {
       stop("`", vars$slope, "` has no variance in the ",
            if (z == 1) "treated" else "control", " arm, so its slope is undefined.",
            call. = FALSE)
