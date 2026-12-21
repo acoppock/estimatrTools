@@ -16,7 +16,9 @@ np_bootstrap(formula, data, estimator, ..., times = 1000)
 \item{...}{Further arguments for \code{estimator}, such as \code{blocks},
 \code{clusters}, \code{covariates}, or \code{weights}. Arguments naming
 columns are evaluated inside each resample, so a weight travels with the
-rows that were drawn.}
+rows that were drawn. A vector from outside \code{data} is evaluated once
+and resampled with the rows. A formula that uses one is an error: add the
+variable to \code{data}.}
 
 \item{times}{Number of bootstrap replicates.}
 }

@@ -8,6 +8,13 @@
   With `clusters` it resamples whole clusters, and with `blocks` it resamples
   within blocks; `lm_bootstrap()` resampled rows only.
 
+## Bug fixes
+
+* `np_bootstrap()` resamples vectors from outside `data` with the rows. Weights,
+  blocks, and subsets supplied that way kept their original order while the rows
+  moved, which gave wrong standard errors. A formula that uses such a vector
+  (the model, `fixed_effects`, or `covariates`) is now an error.
+
 ## New features
 
 * `prep_dis()` appends a linearized outcome, `.dis`, whose difference in means

@@ -51,7 +51,9 @@
 #' @param ... Further arguments for \code{estimator}, such as \code{blocks},
 #'   \code{clusters}, \code{covariates}, or \code{weights}. Arguments naming
 #'   columns are evaluated inside each resample, so a weight travels with the
-#'   rows that were drawn.
+#'   rows that were drawn. A vector from outside \code{data} is evaluated once
+#'   and resampled with the rows. A formula that uses one is an error: add the
+#'   variable to \code{data}.
 #' @param times Number of bootstrap replicates.
 #'
 #' @return An object of class \code{np_bootstrap}: a list with
@@ -112,6 +114,23 @@ np_bootstrap <- function(formula, data, estimator, ..., times = 1000) {
     dots[setdiff(names(dots), c("clusters", "se_type"))],
     rlang::quos(se_type = "none")
   )
+  # A vector from outside `data` does not move with the resampled rows. An
+  # argument that uses one is evaluated here and indexed by the drawn rows; a
+  # formula that uses one cannot be, so it is refused.
+  refuse_outside_rows(formula, data, "formula")
+  outside <- list()
+  for (name in setdiff(names(replicate_dots), "se_type")) {
+    value <- rlang::eval_tidy(replicate_dots[[name]], data)
+    if (rlang::is_formula(value)) {
+      refuse_outside_rows(value, data, name)
+    } else if (length(outside_rows(replicate_dots[[name]], data)) > 0) {
+      if (!is.atomic(value) || !is.null(dim(value)) || length(value) != n) {
+        stop("`", name, "` must have one value per row of `data`.",
+             call. = FALSE)
+      }
+      outside[[name]] <- value
+    }
+  }
   original_mod <- fit(data, replicate_dots)
   term_levels <- broom::tidy(original_mod)$term
 
@@ -119,7 +138,11 @@ np_bootstrap <- function(formula, data, estimator, ..., times = 1000) {
     drawn <- unlist(lapply(units_by_block, function(u) {
       u[sample.int(length(u), length(u), replace = TRUE)]
     }))
-    resample <- data[unlist(rows_by_unit[drawn]), , drop = FALSE]
+    idx <- unlist(rows_by_unit[drawn], use.names = FALSE)
+    resample <- data[idx, , drop = FALSE]
+    for (name in names(outside)) {
+      replicate_dots[[name]] <- rlang::quo(!!outside[[name]][idx])
+    }
     # Warnings from the replicate itself are suppressed. estimatr 2.0 warns
     # when a resample is rank deficient and a coefficient is dropped, which is
     # the ordinary outcome of resampling a sparse factor and is exactly what
@@ -159,6 +182,27 @@ np_bootstrap <- function(formula, data, estimator, ..., times = 1000) {
     list(original_mod = original_mod, boot_results = boot_results),
     class = "np_bootstrap"
   )
+}
+
+# Names used in a formula or quosure that are not columns of data and hold one
+# value (or one row) per row of data
+outside_rows <- function(expr, data) {
+  env <- if (rlang::is_quosure(expr)) rlang::quo_get_env(expr) else environment(expr)
+  if (rlang::is_quosure(expr)) expr <- rlang::quo_get_expr(expr)
+  if (is.atomic(expr) && length(expr) == nrow(data)) return("an inlined vector")
+  candidates <- setdiff(all.vars(expr), c(names(data), ".", ".data"))
+  Filter(function(v) {
+    v == ".env" || NROW(get0(v, envir = env)) == nrow(data)
+  }, candidates)
+}
+
+refuse_outside_rows <- function(formula, data, name) {
+  found <- outside_rows(formula, data)
+  if (length(found) > 0) {
+    stop("`", name, "` uses ", paste(found, collapse = ", "), ", which is not ",
+         "a column of `data` and would not be resampled with the rows. Add it ",
+         "to `data` first.", call. = FALSE)
+  }
 }
 
 #' Summarize a nonparametric bootstrap
